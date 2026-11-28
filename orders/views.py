@@ -458,7 +458,8 @@ class OrderItemsCrud(ManagerMixin, OrderIsMine, View):
                 status=OrderItem.Statuses.DEFAULT
             )
         except Exception as ex:
-            return JsonResponse({"error": f"{ex}"}, status=500)
+            items_crud_logger.error(f"Error while updating item: {ex}")
+            return JsonResponse({"error": "Внутренняя ошибка. Обратитесь к администратору"}, status=500)
 
         return JsonResponse({"success": True}, status=201)
 
@@ -512,8 +513,12 @@ class OrderItemsCrud(ManagerMixin, OrderIsMine, View):
                 order_item.total_count = item_data['total_count']
                 order_item.save()
             return JsonResponse({"success": True}, status=200)
-        except Exception as e:
-            items_crud_logger.error(f"Error while updating item: {e}")
+        except OrderItem.DoesNotExist as ex:
+            return JsonResponse({"error": "Позиция не существует"}, status=404)
+        except BusinessError as ex:
+            return JsonResponse({"error": str(ex)}, status=409)
+        except Exception as ex:
+            items_crud_logger.error(f"Error while updating item: {ex}")
             return JsonResponse({"error": "Внутренняя ошибка. Обратитесь к администратору"}, status=500)
 
     def get_validated_item_data(self, json_data) -> dict:
@@ -548,10 +553,12 @@ class OrderItemsCrud(ManagerMixin, OrderIsMine, View):
                 raise RequestValidateError("Количество больше максимально допустимого")
             if result['count'] % result['multiplicity'] != 0:
                 raise RequestValidateError("Указанное количество должно быть кратно указанному значению")
+            if not result['purchase_price'].is_finite() or result['purchase_price'] <= 0:
+                raise RequestValidateError("Некорректная цена закупки")
             return result
         except TypeError:
             raise RequestValidateError("Некорректный формат числа")
-        except ValueError:
+        except (InvalidOperation, ValueError):
             raise RequestValidateError("Недопустимое значение")
 
     def insert_or_update(self,

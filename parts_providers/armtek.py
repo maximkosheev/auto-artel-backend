@@ -154,13 +154,13 @@ class ArmTekProvider(AutoPartsProvider):
         def safe_float(value):
             try:
                 return float(safe_trim(value))
-            except ValueError:
+            except (TypeError, ValueError):
                 return None
 
         def safe_int(value):
             try:
                 return int(safe_float(value))
-            except ValueError:
+            except (TypeError, ValueError):
                 return None
 
         result = SearchResultItem()
