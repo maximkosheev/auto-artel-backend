@@ -12,3 +12,8 @@ class OrdersError(Exception):
 class BusinessError(Exception):
     def __init__(self, message):
         super().__init__(message)
+
+
+class RequestValidateError(Exception):
+    def __init__(self, message):
+        super().__init__(message)

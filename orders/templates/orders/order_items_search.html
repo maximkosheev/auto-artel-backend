@@ -1,175 +1,31 @@
-{% extends 'orders/base.html' %}
+
+{% extends "orders/blocks/_order_items_search.html" %}
 
 {% block page-title %}
   {% if order %}Поиск запчастей — Заказ #{{ order.id }}{% else %}Поиск запчастей{% endif %}
 {% endblock %}
 
-{% block orders_extra_style %}
-<style>
-    {% include 'orders/css/items_search.css' %}
-</style>
-{% endblock orders_extra_style %}
-
-{% block orders_extra_content %}
-<div class="container-fluid py-4">
-
-  {# ── Header ── #}
-  <div class="d-flex align-items-center gap-3 mb-4">
-    {% if order %}
-    <a href="{% url 'orders:detail' order.id %}" class="btn btn-outline-secondary btn-sm">
-      <i class="bi bi-arrow-left"></i> К заказу
-    </a>
-    {% endif %}
-    <h4 class="mb-0">
-      Поиск запчастей
-      {% if order %}<span class="text-muted fw-normal fs-6">— Заказ #{{ order.id }}</span>{% endif %}
-    </h4>
-  </div>
-
-  <div class="row g-4">
-
-    <div class="col-12">
-
-      {# Search form #}
-      <div class="card shadow-sm mb-4">
-        <div class="card-body">
-          <form id="searchForm" class="row g-2 align-items-end">
-            {% csrf_token %}
-            <div class="col-sm-8 col-md-9">
-              <label for="articleInput" class="form-label fw-semibold">
-                Артикул запчасти
-              </label>
-              <input
-                type="text"
-                id="articleInput"
-                name="article_number"
-                class="form-control"
-                placeholder="Введите артикул…"
-                autofocus
-                required
-              >
-            </div>
-            <div class="col-sm-4 col-md-3">
-              <button type="submit" class="btn btn-primary w-100" id="searchBtn">
-                <span id="searchBtnText">
-                  <i class="bi bi-search me-1"></i> Найти
-                </span>
-                <span id="searchBtnSpinner" class="d-none">
-                  <span class="spinner-border spinner-border-sm me-1" role="status"></span>
-                  Поиск…
-                </span>
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-
-      {# Error alert #}
-      <div id="searchError" class="alert alert-danger d-none" role="alert"></div>
-
-      {# Assortment results table #}
-      <div id="resultsSection" class="d-none">
-        <div class="card shadow-sm">
-          <div class="card-header d-flex justify-content-between align-items-center">
-            <span class="fw-semibold">
-              Результаты поиска
-              <span class="badge bg-secondary ms-1" id="resultCount">0</span>
-            </span>
-            <small class="text-muted" id="searchedArticle"></small>
-          </div>
-          <div class="table-responsive">
-            <table class="table mb-0 align-middle" id="assortmentTable">
-              <thead class="table-dark">
-                <tr>
-                  <th>Артикул</th>
-                  <th>Производитель</th>
-                  <th>Наименование</th>
-                </tr>
-              </thead>
-              <tbody id="resultsBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      {# Empty state — assortment #}
-      <div id="emptyState" class="text-center text-muted py-5 d-none">
-        <i class="bi bi-inbox fs-1 d-block mb-2"></i>
-        По данному артикулу ничего не найдено.
-      </div>
-
-      {# Full search results (shown after clicking a manufacturer row) #}
-      <div id="fullResultsSection" class="d-none">
-        <div class="card shadow-sm">
-          <div class="card-header d-flex justify-content-between align-items-center">
-            <div class="d-flex align-items-center gap-2">
-              <button class="btn btn-sm btn-outline-secondary" id="backToAssortmentBtn">
-                <i class="bi bi-arrow-left"></i> Назад
-              </button>
-              <span class="fw-semibold">
-                Предложения
-                <span class="badge bg-secondary ms-1" id="fullResultCount">0</span>
-              </span>
-            </div>
-            <small class="text-muted" id="fullSearchedInfo"></small>
-          </div>
-          <div id="fullResultsLoading" class="text-center py-4 d-none">
-            <span class="spinner-border spinner-border-sm me-2" role="status"></span>
-            Загрузка предложений…
-          </div>
-          <div id="manufacturerFilter" class="d-none px-3 py-2 border-bottom">
-            <div class="dropdown">
-              <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
-                      id="manufacturerFilterBtn" data-bs-toggle="dropdown"
-                      data-bs-auto-close="outside" aria-expanded="false">
-                <span id="manufacturerFilterLabel">Производитель</span>
-              </button>
-              <ul class="dropdown-menu" id="manufacturerFilterMenu" style="min-width:220px"></ul>
-            </div>
-          </div>
-          <div id="fullResultsTableWrap" class="table-responsive d-none">
-            <table class="table table-hover table-bordered mb-0 align-middle">
-              <thead class="table-dark">
-                <tr>
-                  <th>Артикул</th>
-                  <th class="sortable-col" id="sortByManufacture" data-sort-field="manufacture">
-                    Производитель <i class="bi bi-arrow-down-up sort-icon"></i>
-                  </th>
-                  <th>Наименование</th>
-                  <th class="text-end sortable-col" id="sortByPrice" data-sort-field="price">
-                    Цена <i class="bi bi-arrow-down-up sort-icon"></i>
-                  </th>
-                  <th>Цена*</th>
-                  <th class="text-center">Кол-во</th>
-                  <th class="sortable-col" id="sortByDelivery" data-sort-field="delivery_time">
-                    Срок доставки <i class="bi bi-arrow-down-up sort-icon"></i>
-                  </th>
-                  <th>Склад</th>
-                  {% if order %}<th class="text-center">Добавить</th>{% endif %}
-                </tr>
-              </thead>
-              <tbody id="fullResultsBody"></tbody>
-            </table>
-          </div>
-          <div id="fullEmptyState" class="text-center text-muted py-5 d-none">
-            <i class="bi bi-inbox fs-1 d-block mb-2"></i>
-            Предложений не найдено.
-          </div>
-        </div>
-      </div>
-
-    </div>
-
-
-  </div>
+{% block search_header %}
+{# ── Header ── #}
+<div class="d-flex align-items-center gap-3 mb-4">
+  {% if order %}
+  <a href="{% url 'orders:detail' order.id %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i> К заказу
+  </a>
+  {% endif %}
+  <h4 class="mb-0">
+    Поиск запчастей
+    {% if order %}<span class="text-muted fw-normal fs-6">— Заказ #{{ order.h_id }}</span>{% endif %}
+  </h4>
 </div>
+{% endblock search_header %}
 
-
-{% endblock orders_extra_content %}
-
-
-{% block orders_extra_js %}
+{% block search_extra_js %}
 <script>
-  {% include 'orders/js/order_items_search.js' %}
+  {% if order %}
+  {% include 'orders/js/add_item_to_card.js' %}
+  {% else%}
+  {% include 'orders/js/simple_item_search.js' %}
+  {% endif %}
 </script>
-{% endblock %}
+{% endblock search_extra_js%}

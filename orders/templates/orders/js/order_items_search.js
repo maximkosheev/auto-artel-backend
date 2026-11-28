@@ -1,10 +1,12 @@
 {% load static %}
 const ASSORTMENT_SEARCH_URL      = "{% url 'orders:assortment_search_results' %}";
-const FULL_SEARCH_URL = "{% url 'orders:items_full_search_results' %}";
-const HAS_ORDER       = {% if order %}true{% else %}false{% endif %};
-const ADD_URL         = {% if order %}"{% url 'orders:add_order_item' order.id %}"{% else %}null{% endif %};
+const FULL_SEARCH_URL            = "{% url 'orders:items_full_search_results' %}";
+
 const CSRF_TOKEN      = "{{ csrf_token }}";
-const CART_ICON_URL   = "{% static 'images/shopping_cart.svg' %}";
+
+const ORIGIN_ORDER_ITEM_ID      = {% if order_item %}{{ order_item.id }}{% else %}null{% endif %}
+const ORIGIN_ARTICLE_NUMBER     = {% if order_item %}'{{ order_item.article_number|escape }}'{% else %}null{% endif %};
+const ORIGIN_ITEM_COUNT         = {% if order_item %}{{ order_item.count }}{% else %}null{% endif %};
 
 let currentItems = [];
 let currentManufacture = "";
@@ -116,9 +118,12 @@ async function handleAssortmentRowClick(e) {
   const manufacture = tr.dataset.manufacture;
 
   showFullResultsPhase(pin, manufacture);
+  search(pin, manufacture);
+}
 
+async function search(article_number, manufacture) {
   const formData = new FormData();
-  formData.append("article_number", pin);
+  formData.append("article_number", article_number);
   formData.append("manufacture", manufacture);
   formData.append("csrfmiddlewaretoken", CSRF_TOKEN);
 
@@ -234,18 +239,17 @@ function applyManufacturerFilter() {
     [...document.querySelectorAll(".mfg-checkbox:checked")].map(cb => cb.value)
   );
 
-  const colSpan = HAS_ORDER ? 8 : 7;
   const matched = sortGroup(currentItems.filter(i => i.manufacture === currentManufacture && selected.has(i.manufacture)));
   const analogs = sortGroup(currentItems.filter(i => i.manufacture !== currentManufacture && selected.has(i.manufacture)));
 
   if (matched.length > 0) {
-    appendGroupHeader(body, escHtml(currentManufacture), colSpan);
-    matched.forEach(item => appendResultRow(body, item));
+    appendGroupHeader(body, escHtml(currentManufacture));
+    matched.forEach(item => appendResultRow(body, item, fullSearchResultRowFormatter));
   }
 
   if (analogs.length > 0) {
-    appendGroupHeader(body, "Аналоги", colSpan);
-    analogs.forEach(item => appendResultRow(body, item));
+    appendGroupHeader(body, "Аналоги");
+    analogs.forEach(item => appendResultRow(body, item, fullSearchResultRowFormatter));
   }
 }
 
@@ -300,136 +304,10 @@ document.getElementById("sortByManufacture").addEventListener("click", handleSor
 document.getElementById("sortByPrice").addEventListener("click", handleSortHeaderClick);
 document.getElementById("sortByDelivery").addEventListener("click", handleSortHeaderClick);
 
-function appendGroupHeader(tbody, label, colSpan) {
+function appendResultRow(tbody, item, rowFormatter) {
   const tr = document.createElement("tr");
-  tr.innerHTML = `
-    <td colspan="${colSpan}" class="fw-semibold text-secondary small px-3 py-2"
-        style="background:#f8f9fa; border-top: 2px solid #dee2e6; letter-spacing:.03em;">
-      ${label}
-    </td>`;
-  tbody.appendChild(tr);
+  tbody.appendChild(rowFormatter(tr, item));
 }
-
-function appendResultRow(tbody, item) {
-  const tr    = document.createElement("tr");
-  const total_count = parseInt(item.total_count) || 0;
-  const multiplicity = parseInt(item.multiplicity) || 1
-  const multiplicityBadge = multiplicity > 1 ? `
-          <span class="badge rounded-pill bg-primary lh-1" style="font-size:.65rem" title="Кратность">÷${multiplicity}</span>` : "";
-  const addCell = HAS_ORDER ? `
-    <td class="text-center align-middle" data-add-cell>
-      <div class="d-flex align-items-center gap-1 justify-content-center">
-        <div class="d-flex flex-column align-items-end gap-1">
-          ${multiplicityBadge}
-          <input type="number" class="form-control form-control-sm qty-input"
-                 min="${multiplicity}" max="${total_count}" value="${multiplicity}" step="${multiplicity}" style="width:4rem">
-        </div>
-        <button
-          class="btn btn-sm btn-primary add-to-order-btn"
-          title="Добавить в заказ"
-          data-item='${escAttr(JSON.stringify(item))}'
-        >
-          <img src="${CART_ICON_URL}" width="18" height="18" alt="Добавить в заказ">
-        </button>
-      </div>
-    </td>` : "";
-
-  tr.innerHTML = `
-    <td><code>${escHtml(item.article_number)}</code></td>
-    <td>${escHtml(item.manufacture)}</td>
-    <td>${escHtml(item.name)}</td>
-    <td class="text-end text-nowrap">${formatPrice(item.purchase_price)}</td>
-    <td>${formatPrice(item.price)}</td>
-    <td class="text-center">
-      <span class="badge ${total_count > 5 ? 'bg-success' : total_count > 0 ? 'bg-warning text-dark' : 'bg-danger'}">
-        ${total_count}
-      </span>
-    </td>
-    <td>${escHtml(item.delivery_time)}</td>
-    <td><small>${escHtml(item.warehouse_location)}</small></td>
-    ${addCell}
-  `;
-
-  if (HAS_ORDER) {
-    const cell = tr.querySelector("[data-add-cell]");
-    tr.querySelector(".add-to-order-btn").addEventListener("click", (e) => {
-      const qty = Math.max(1, parseInt(cell.querySelector(".qty-input").value) || 1);
-      const itemData = JSON.parse(e.currentTarget.dataset.item);
-      handleAddToOrder(itemData, qty, cell);
-    });
-    tr.querySelector(".qty-input").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        const qty = Math.max(1, parseInt(e.currentTarget.value) || 1);
-        handleAddToOrder(item, qty, cell);
-      }
-    });
-  }
-
-  tbody.appendChild(tr);
-}
-
-/* ── Add to order ── */
-function renderAddCell(cell, item) {
-  const total_count = parseInt(item.total_count) || 0;
-  const multiplicity = parseInt(item.multiplicity) || 1
-  const multiplicityBadge = multiplicity > 1 ? `
-      <span class="badge rounded-pill bg-primary lh-1" style="font-size:.65rem" title="Кратность">÷${multiplicity}</span>` : "";
-  cell.innerHTML = `
-    <div class="d-flex align-items-center gap-1 justify-content-center">
-      <div class="d-flex flex-column align-items-end gap-1">
-        ${multiplicityBadge}
-        <input type="number" class="form-control form-control-sm qty-input"
-               min="${multiplicity}" max="${total_count}" value="${multiplicity}" step="${multiplicity}" style="width:4rem">
-      </div>
-      <button
-        class="btn btn-sm btn-primary add-to-order-btn"
-        title="Добавить в заказ"
-        data-item='${escAttr(JSON.stringify(item))}'
-      >
-        <img src="${CART_ICON_URL}" width="18" height="18" alt="Добавить в заказ">
-      </button>
-    </div>
-  `;
-  cell.querySelector(".add-to-order-btn").addEventListener("click", (e) => {
-    const qty = Math.max(1, parseInt(cell.querySelector(".qty-input").value) || 1);
-    const itemData = JSON.parse(e.currentTarget.dataset.item);
-    handleAddToOrder(itemData, qty, cell);
-  });
-  cell.querySelector(".qty-input").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      const qty = Math.max(1, parseInt(e.currentTarget.value) || 1);
-      handleAddToOrder(item, qty, cell);
-    }
-  });
-}
-
-async function handleAddToOrder(item, count, cell) {
-  const originalHTML = cell.innerHTML;
-  cell.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
-
-  try {
-    const resp = await fetch(ADD_URL, {
-      method: "POST",
-      headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF_TOKEN},
-      body: JSON.stringify({...item, count}),
-    });
-
-    const data = await resp.json();
-
-    if (!resp.ok) {
-      alert(data.error || "Не удалось добавить позицию.");
-      renderAddCell(cell, item);
-      return;
-    }
-
-    cell.innerHTML = `<span class="text-success fw-semibold"><i class="bi bi-check-lg"></i> ${count}&nbsp;шт.</span>`;
-    setTimeout(() => renderAddCell(cell, item), 1500);
-  } catch (err) {
-    alert("Сетевая ошибка.");
-    renderAddCell(cell, item);
-  }
-}
-
 
 /* ── Phase transitions ── */
 function showAssortmentPhase() {

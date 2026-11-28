@@ -49,10 +49,12 @@
                        title="Найти у поставщика" aria-label="Найти у поставщика">
                         <img src="{% static 'images/link-external.svg' %}" width="20" height="20" alt="">
                     </a>
-                    <a href="{% url 'orders:items_search' item.id %}"
+                    {% if not item.is_ordered %}
+                    <a href="{% url 'orders:replace_order_item' order.id item.id %}"
                        title="Процентовать" aria-label="Процентовать">
                         <img src="{% static 'images/update.svg' %}" width="20" height="20" alt="">
                     </a>
+                    {% endif %}
                 </div>
                 <input type="checkbox" class="form-check-input item-select-checkbox" data-item-id="{{ item.id }}" data-item-status="{{ item.status }}">
             </td>

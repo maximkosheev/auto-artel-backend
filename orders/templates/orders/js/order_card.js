@@ -1,6 +1,6 @@
 const CSRF_TOKEN = "{{ csrf_token }}";
 const UPDATE_COUNT_URL_TEMPLATE = "{% url 'orders:update_order_item_count' order.id 0 %}";
-const REMOVE_ITEMS_URL = "{% url 'orders:remove_order_items' order.id %}";
+const REMOVE_ITEMS_URL = "{% url 'orders:order_items_crud' order.id %}";
 const AGREEMENT_CONFIRM_URL = "{% url 'orders:agreement_confirm' order.id %}";
 
 function updateCountUrl(itemId) {

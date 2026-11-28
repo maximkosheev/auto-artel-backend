@@ -1,0 +1,97 @@
+{% extends "orders/blocks/_order_items_search.html" %}
+
+{% block page-title %}
+Поиск запчастей — Процентовка позиции #{{ order_item.id }}
+{% endblock %}
+
+{% block search_header %}
+{# ── Header ── #}
+<div class="d-flex align-items-center gap-3 mb-4">
+  {% if order %}
+  <a href="{% url 'orders:detail' order.id %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i> К заказу
+  </a>
+  {% endif %}
+  <h4 class="mb-0">
+    Поиск запчастей
+    <span class="text-muted fw-normal fs-6">— Процентовка позиции #{{ order_item.id }} <b>{{ order_item.article_number }}</b></span>
+  </h4>
+</div>
+
+<!-- модальное окно подтверждения замены артикула -->
+<div class="modal fade" id="confirmReplaceArticleNumberModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Изменение артикула</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <p>Артикул выбранной позиции не совпадает с исходным. Заменить?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-danger" id="confirmReplaceArticleNumberBtn">
+                    <span class="confirm-replace-text">Подтвердить</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- модальное окно подтверждения изменения количества -->
+<div class="modal fade" id="confirmReplaceCountModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Изменение количества</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <p>Выбранное количество не совпадает с исходным. Продолжить?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-danger" id="confirmReplaceCountBtn">
+                    <span class="confirm-replace-text">Подтвердить</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- модальное окно подтверждения замены позиций -->
+<div class="modal fade" id="confirmReplaceItemsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Требуется подтверждение</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <p id="confirmReplaceItemText">Вы действительно хотите произвести замену?
+                    <b>Отменить действие будет невозможно.</b></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-danger" id="confirmReplaceItemBtn">
+                    <span class="confirm-replace-text">Подтвердить</span>
+                    <span class="spinner-border spinner-border-sm d-none confirm-replace-spinner"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock search_header %}
+
+{% block search_extra_js %}
+<script>
+{% include 'orders/js/replace_item.js' %}
+  window.addEventListener('load', async (event) => {
+    console.log("Entire page is loaded, call search items function");
+    showFullResultsPhase("{{ order_item.article_number }}", "{{ order_item.manufacture }}");
+    search("{{ order_item.article_number }}", "{{ order_item.manufacture }}");
+  });
+</script>
+{% endblock search_extra_js%}
