@@ -1,0 +1,16 @@
+{% extends 'layouts/default/page.html' %}
+{% load static %}
+
+{% block page-title %}Клиенты{% endblock %}
+
+{% block extra_style %}
+    <link rel="stylesheet" href="{% static 'clients/css/list.css' %}">
+{% endblock extra_style %}
+
+{% block content %}
+<div class="clients-layout">
+    {% include 'clients/_client_list_panel.html' %}
+
+    <section class="client-details-panel" aria-label="Подробная информация о клиенте"></section>
+</div>
+{% endblock content %}
