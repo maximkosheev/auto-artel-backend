@@ -19,7 +19,8 @@ from auto_artel.mixins import ManagerMixin
 from chat.models import ChatMessage
 from parts_providers import ProviderApiError
 from utils.date_utils import parse_date
-from .errors import BusinessError
+from . import price
+from .errors import BusinessError, RequestValidateError
 from .forms import OrderForm, OrderNewForm
 from .models import Order, OrderItem, Client, ArmTekOrder
 from .urls_helper import OrderLinkGenerator, InvalidOrderLinkToken
@@ -317,19 +318,35 @@ class PartsSearchView(ManagerMixin, View):
     def get(self, request):
         order_id = request.GET.get('order_id')
         order = None
-        order_items = []
         if order_id:
             order = get_object_or_404(Order, pk=order_id)
-            order_items = order.order_item_list.all()
         return render(request, 'orders/order_items_search.html', {
             'order': order,
-            'order_items': order_items,
         })
 
 
-class OrderItemSearch(ManagerMixin, View):
-    def get(self, request, pk):
-        return redirect(reverse('orders:parts_search') + f'?order_id={pk}')
+class OrderItemSearch(ManagerMixin, OrderIsMine, generic.TemplateView):
+    template_name = "orders/order_items_search.html"
+
+    def get_context_data(self, **kwargs):
+        return {
+            'order': self.order
+        }
+
+
+class OrderItemReplace(ManagerMixin, OrderIsMine, generic.TemplateView):
+    template_name = "orders/order_item_replace.html"
+
+    def get_context_data(self, **kwargs):
+        order_item = self.get_order_item(kwargs['item_id'])
+        return {
+            'order': self.order,
+            'order_item': order_item,
+            'article': order_item.article_number,
+        }
+
+    def get_order_item(self, item_id):
+        return get_object_or_404(OrderItem, pk=item_id, order=self.order)
 
 
 items_search_logger = logging.getLogger("ItemsSearchResultView")
@@ -363,12 +380,6 @@ class AssortmentSearchResult(ManagerMixin, View):
 
 class ItemsFullSearchResult(ManagerMixin, View):
     def post(self, request):
-        def safe_price(value):
-            if value:
-                return value + value * 0.3
-            else:
-                return None
-
         article_number = request.POST.get('article_number', '').strip()
         manufacture = request.POST.get('manufacture', '').strip()
 
@@ -389,7 +400,7 @@ class ItemsFullSearchResult(ManagerMixin, View):
                     "manufacture": item.manufacture,
                     "name": item.name,
                     "purchase_price": item.purchase_price,
-                    "price": safe_price(item.purchase_price),
+                    "price": price.safe_price(item.purchase_price),
                     "total_count": item.total_count,
                     "multiplicity": item.multiplicity,
                     "delivery_time": item.delivery_time.strftime("%Y-%m-%d %H:%M") if item.delivery_time else None,
@@ -404,73 +415,137 @@ class ItemsFullSearchResult(ManagerMixin, View):
             return JsonResponse({"error": "Поставщик недоступен"}, status=502)
 
 
-class OrderItemAdd(ManagerMixin, OrderIsMine, View):
+items_crud_logger = logging.getLogger("OrderItemsCrudLogger")
+
+
+class OrderItemsCrud(ManagerMixin, OrderIsMine, View):
     def post(self, request, pk):
         try:
-            data = json.loads(request.body.decode('utf-8'))
-        except json.JSONDecodeError:
-            return JsonResponse({"error": "Invalid JSON"}, 400)
-
-        article_number = data.get("article_number", "").strip()
-        if not article_number:
-            return JsonResponse({"error": "article_number is required."}, status=400)
-        manufacture = data.get("manufacture", "").strip()
-        name = data.get("name", "").strip()
-        try:
-            provider_name = data.get("provider", "ARMTEK").upper()
-            provider = getattr(OrderItem.Providers, provider_name)
-        except AttributeError:
-            return JsonResponse({"error": "Неизвестный поставщик"}, status=400)
-
-        try:
-            purchase_price = Decimal(str(data.get("purchase_price")))
-        except (InvalidOperation, TypeError):
-            return JsonResponse({"error": "Некорректное значение цены закупки"}, status=400)
-
-        delivery_dt = parse_date(data.get("delivery_time"), '%Y-%m-%d %H:%M')
-        if delivery_dt:
-            delivery_time = (delivery_dt.date() - date.today()).days
-        else:
-            delivery_time = 1
-
-        warehouse = data.get("warehouse_location")
-        warehouse_code = data.get("warehouse_code")
-
-        try:
-            total_count = int(data.get("total_count", "0"))
-            count = max(1, int(data.get("count", 1)))
-            multiplicity = max(1, int(data.get("multiplicity", 1)))
-            if count > total_count:
-                raise ValueError("Количество больше максимально допустимого")
-            if count % multiplicity != 0:
-                raise ValueError("Указанное количество должно быть кратно указанному значению")
-        except TypeError:
-            return JsonResponse({"error": "Некорректный формат числа"}, status=400)
-        except ValueError as ex:
-            return JsonResponse({"error": f"{ex}"}, status=400)
-
+            json_data = json.loads(request.body.decode('utf-8'))
+            item_data = self.get_validated_item_data(json_data)
+        except (json.JSONDecodeError, RequestValidateError, ValueError) as ex:
+            return JsonResponse({"error": f"Invalid JSON: {ex}"}, 400)
         discount = 0
         try:
             order_item = self.insert_or_update(
                 order=self.order,
-                article_number=article_number,
-                manufacture=manufacture,
-                name=name,
-                provider=provider,
-                delivery_time=delivery_time,
-                warehouse=warehouse,
-                warehouse_code=warehouse_code,
-                count=count,
-                multiplicity=multiplicity,
-                total_count=total_count,
-                purchase_price=purchase_price,
+                article_number=item_data['article_number'],
+                manufacture=item_data['manufacture'],
+                name=item_data['name'],
+                provider=item_data['provider'],
+                delivery_time=item_data['delivery_time'],
+                warehouse=item_data['warehouse'],
+                warehouse_code=item_data['warehouse_code'],
+                count=item_data['count'],
+                multiplicity=item_data['multiplicity'],
+                total_count=item_data['total_count'],
+                purchase_price=item_data['purchase_price'],
                 discount=discount,
                 status=OrderItem.Statuses.DEFAULT
             )
-        except ValueError as ex:
-            return JsonResponse({"error": f"{ex}"}, status=400)
+        except Exception as ex:
+            items_crud_logger.error(f"Error while updating item: {ex}")
+            return JsonResponse({"error": "Внутренняя ошибка. Обратитесь к администратору"}, status=500)
 
         return JsonResponse({"success": True}, status=201)
+
+    def delete(self, request, pk):
+        try:
+            data = json.loads(request.body.decode('utf-8'))
+        except json.JSONDecodeError:
+            return JsonResponse({"error": "Invalid JSON"}, status=400)
+
+        item_ids = data.get("item_ids")
+        if not isinstance(item_ids, list) or not item_ids:
+            return JsonResponse({"error": "item_ids is required."}, status=400)
+
+        try:
+            item_ids = [int(item_id) for item_id in item_ids]
+        except (TypeError, ValueError):
+            return JsonResponse({"error": "Invalid item id."}, status=400)
+
+        deleted_count, _ = OrderItem.objects.filter(order=self.order, id__in=item_ids).delete()
+
+        return JsonResponse({"success": True, "deleted": deleted_count})
+
+    def put(self, request, pk):
+        try:
+            json_data = json.loads(request.body.decode('utf-8'))
+            order_id = pk
+            item_id = int(json_data.get('item_id'))
+            if not order_id or not item_id:
+                raise ValueError("order_id and item_id must be specified")
+            item_data = self.get_validated_item_data(json_data)
+        except (json.JSONDecodeError, RequestValidateError, ValueError) as ex:
+            return JsonResponse({"error": f"Invalid JSON: {ex}"}, 400)
+
+        try:
+            with transaction.atomic():
+                order_item = OrderItem.objects.select_for_update().get(pk=item_id, order_id=order_id)
+                if order_item.is_ordered:
+                    raise BusinessError('Позиция уже заказана и не может быть изменена')
+                order_item.article_number = item_data['article_number']
+                order_item.manufacture = item_data['manufacture']
+                order_item.name = item_data['name']
+                order_item.count = item_data['count']
+                order_item.multiplicity = item_data['multiplicity']
+                order_item.status = OrderItem.Statuses.DEFAULT
+                order_item.purchase_price = item_data['purchase_price']
+                order_item.discount = 0
+                order_item.provider = item_data['provider']
+                order_item.delivery_time = item_data['delivery_time']
+                order_item.warehouse_code = item_data['warehouse_code']
+                order_item.warehouse = item_data['warehouse']
+                order_item.total_count = item_data['total_count']
+                order_item.save()
+            return JsonResponse({"success": True}, status=200)
+        except OrderItem.DoesNotExist as ex:
+            return JsonResponse({"error": "Позиция не существует"}, status=404)
+        except BusinessError as ex:
+            return JsonResponse({"error": str(ex)}, status=409)
+        except Exception as ex:
+            items_crud_logger.error(f"Error while updating item: {ex}")
+            return JsonResponse({"error": "Внутренняя ошибка. Обратитесь к администратору"}, status=500)
+
+    def get_validated_item_data(self, json_data) -> dict:
+        try:
+            provider_name = json_data.get("provider", "ARMTEK").upper()
+            provider = getattr(OrderItem.Providers, provider_name)
+        except AttributeError:
+            raise RequestValidateError('Неизвестный поставщик')
+
+        delivery_dt = parse_date(json_data.get("delivery_time"), '%Y-%m-%d %H:%M')
+        if delivery_dt:
+            delivery_time = (delivery_dt.date() - date.today()).days
+        else:
+            delivery_time = 1
+        try:
+            result = {
+                'article_number': json_data.get('article_number'),
+                'manufacture': json_data.get('manufacture'),
+                'name': json_data.get('name'),
+                'count': max(1, int(json_data.get("count", 1))),
+                'multiplicity': max(1, int(json_data.get("multiplicity", 1))),
+                'purchase_price': Decimal(str(json_data.get("purchase_price"))),
+                'warehouse': json_data.get("warehouse_location"),
+                'warehouse_code': json_data.get("warehouse_code"),
+                'delivery_time': delivery_time,
+                'provider': provider,
+                'total_count': int(json_data.get("total_count", "0"))
+            }
+            if not result['article_number']:
+                raise RequestValidateError("Артикул не указан")
+            if result['count'] > result['total_count']:
+                raise RequestValidateError("Количество больше максимально допустимого")
+            if result['count'] % result['multiplicity'] != 0:
+                raise RequestValidateError("Указанное количество должно быть кратно указанному значению")
+            if not result['purchase_price'].is_finite() or result['purchase_price'] <= 0:
+                raise RequestValidateError("Некорректная цена закупки")
+            return result
+        except TypeError:
+            raise RequestValidateError("Некорректный формат числа")
+        except (InvalidOperation, ValueError):
+            raise RequestValidateError("Недопустимое значение")
 
     def insert_or_update(self,
                          order,
@@ -521,27 +596,6 @@ class OrderItemAdd(ManagerMixin, OrderIsMine, View):
             )
 
         return item
-
-
-class OrderItemBulkRemove(ManagerMixin, OrderIsMine, View):
-    def delete(self, request, pk):
-        try:
-            data = json.loads(request.body.decode('utf-8'))
-        except json.JSONDecodeError:
-            return JsonResponse({"error": "Invalid JSON"}, status=400)
-
-        item_ids = data.get("item_ids")
-        if not isinstance(item_ids, list) or not item_ids:
-            return JsonResponse({"error": "item_ids is required."}, status=400)
-
-        try:
-            item_ids = [int(item_id) for item_id in item_ids]
-        except (TypeError, ValueError):
-            return JsonResponse({"error": "Invalid item id."}, status=400)
-
-        deleted_count, _ = OrderItem.objects.filter(order=self.order, id__in=item_ids).delete()
-
-        return JsonResponse({"success": True, "deleted": deleted_count})
 
 
 class OrderItemUpdateCount(ManagerMixin, OrderIsMine, View):

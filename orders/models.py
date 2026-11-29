@@ -212,6 +212,12 @@ class OrderItem(models.Model):
         else:
             return None
 
+    @property
+    def is_ordered(self):
+        return (self.status == OrderItem.Statuses.ORDERED
+                or self.status == OrderItem.Statuses.HALF_ORDERED
+                or self.status == OrderItem.Statuses.ORDER_FAILED)
+
     def client_short_str(self):
         return f"{self.name};{self.manufacture}; Кол-во:{self.count}; Цена:{self.price}"
 
