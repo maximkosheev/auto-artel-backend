@@ -16,7 +16,8 @@ from .views import (OrderListView,
                     OrderInvoiceView,
                     OrderCreateView,
                     OrderNextStatus,
-                    OrderCreateAdditionalView)
+                    OrderCreateAdditionalView,
+                    IncomeView)
 
 app_name = 'orders'
 
@@ -42,4 +43,6 @@ urlpatterns = [
     path('parts/search/', PartsSearchView.as_view(), name='parts_search'),
     path('items-search/results/', AssortmentSearchResult.as_view(), name='assortment_search_results'),
     path('items-search/full-results/', ItemsFullSearchResult.as_view(), name='items_full_search_results'),
+
+    path('income/', IncomeView.as_view(), name='income')
 ]

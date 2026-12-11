@@ -947,3 +947,7 @@ class OrderNextStatus(ManagerMixin, OrderIsMine, View):
             messages.error(request, "Возникла непредвиденная ошибка. Обратитесь к администратору")
 
         return redirect(reverse('orders:detail', kwargs={'pk': pk}))
+
+
+class IncomeView(ManagerMixin, View):
+    pass

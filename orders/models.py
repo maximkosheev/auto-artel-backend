@@ -173,6 +173,9 @@ class OrderItem(models.Model):
 
     total_count = models.IntegerField(null=True, help_text='Общее кол-во у поставщика')
 
+    income_unit_count = models.IntegerField(null=True, help_text='Количество единиц, полученных от поставщика')
+    reject_unit_count = models.IntegerField(null=True, help_text='Количество единиц, по которым поставщик отказал')
+
     @property
     def extra_price(self):
         """
@@ -218,6 +221,13 @@ class OrderItem(models.Model):
                 or self.status == OrderItem.Statuses.HALF_ORDERED
                 or self.status == OrderItem.Statuses.ORDER_FAILED)
 
+    @property
+    def vacant_unit_count(self):
+        income_count = self.income_unit_count if self.income_unit_count is not None else 0
+        reject_count = self.reject_unit_count if self.reject_unit_count is not None else 0
+
+        return self.count - (income_count + reject_count)
+
     def client_short_str(self):
         return f"{self.name};{self.manufacture}; Кол-во:{self.count}; Цена:{self.price}"
 
@@ -225,6 +235,22 @@ class OrderItem(models.Model):
         return (self.article_number == article
                 and self.manufacture == manufacture
                 and self.warehouse_code == warehouse_code)
+
+
+class OrderItemUnit(models.Model):
+    class Statuses(models.TextChoices):
+        INCOME = 'INCOME', 'Готова к выдаче'
+        REJECT = 'REJECT', 'Отказ поставщика'
+        CANCEL = 'CANCEL', 'Отказ клиентом'
+        ISSUE  = 'ISSUE', 'Выдан клиенту'
+        RETURN = 'RETURN' 'Возврат'
+
+    status = models.CharField(choices=Statuses, default=Statuses.INCOME)
+    created = models.DateTimeField(default=timezone.now)
+    updated = models.DateTimeField(default=timezone.now)
+    order_item = models.ForeignKey(OrderItem, on_delete=models.CASCADE, related_name='unit_list')
+    income_price = models.DecimalField(null=True, max_digits=19, decimal_places=2,
+                                       help_text='Цена из приходного ордера')
 
 
 class ArmTekOrder(models.Model):
