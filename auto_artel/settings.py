@@ -173,6 +173,15 @@ STATIC_URL = 'static/'
 MEDIA_ROOT = CONTENT_DIR / "media"
 MEDIA_URL = "/media/"
 
+# Каталог для медиа файлов от клиентов в чатах
+# Важный момент: работа с файлами в Django устроено так, что нельзя указать абсолютный путь
+# Это должен быть относительный путь - относительно каталога MEDIA_ROOT. Т.е. если CHAT_MEDIA_ROOT = "chat",
+# то это будет каталог chat внутри каталога, на который указывает MEDIA_ROOT
+# Если при сохранении попытаться указать полный путь, то получим ошибку:
+# d.c.e.SuspiciousFileOperation: Detected path traversal attempt in '/<абсолютный путь к сохраняемому файлу>'
+# UDP: Вообще ни в пути, ни в имени файла (это тот же путь) не должно быть "..", "."
+CHAT_MEDIA_ROOT = "chat"
+
 STATICFILES_DIRS = [
     CONTENT_DIR / "assets",
 ]
