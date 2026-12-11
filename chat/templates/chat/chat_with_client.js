@@ -20,7 +20,7 @@ function createMessageElement(message) {
     const contentDiv = document.createElement('div');
     contentDiv.className = 'message-content';
     if (isMessageDeleted(message)) {
-
+        contentDiv.classList.add('deleted-message');
     }
 
     if (message.reply_to) {
