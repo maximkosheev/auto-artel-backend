@@ -73,11 +73,13 @@
 {% endblock chat_with_client %}
 
 {% block chat_extra_js %}
+{{ messages_data|json_script:"chat-messages-data" }}
 <script>
     let selected_client_id = {{ selected_client.id }};
     let contextMenuMessage = null;
     let editingMessage = null;
     let replyToMessage = null;
+    const mediaUrl = '{{ media_url|escapejs }}';
 
     const messagesContainer = document.getElementById('messagesContainer');
 
@@ -128,26 +130,8 @@
         contextMenuMessage = null;
     });
 
-    {% for message in messages %}
-    messagesContainer.appendChild(createMessageElement(
-        {
-            id: {{ message.id }},
-            is_manager: {% if message.manager is not None %} true {% else %} false {% endif %},
-            {% if message.reply_to is not None %}
-            reply_to: {
-                id: {{ message.reply_to.id }},
-                text: '{{ message.reply_to.text|truncatechars:30|escapejs }}'
-            },
-            {% else %}
-            reply_to: null,
-            {% endif %}
-            text: '{{ message.text|escapejs }}',
-            created: '{{ message.created|date:"d.m.Y" }} {{ message.created|time:"H:i" }}',
-            edited: '{{ message.edited|date:"d.m.Y" }} {{ message.edited|time:"H:i" }}'.trim(),
-            deleted: '{{ message.deleted|date:"d.m.Y" }} {{ message.deleted|time:"H:i" }}'.trim()
-        }
-    ));
-    {% endfor %}
+    JSON.parse(document.getElementById('chat-messages-data').textContent)
+        .forEach(message => messagesContainer.appendChild(createMessageElement(message)));
 
     scrollToBottom();
 
