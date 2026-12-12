@@ -13,5 +13,6 @@ channels
 channels-redis
 pydantic==2.5.3
 python-magic==0.4.27
+python-magic
 
 
