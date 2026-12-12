@@ -1,8 +1,11 @@
 from django.db.models import Q
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
 from django.views import generic
+from django.views import View
 
 from auto_artel.mixins import ManagerMixin
-from orders.models import Client, Order
+from orders.models import Client, Order, Vehicle
 
 
 def get_filter_values(params: dict):
@@ -70,3 +73,19 @@ class ClientDetailsView(ManagerMixin, generic.DetailView):
         context["vehicles"] = self.object.vehicle_list.all()
         context["orders"] = Order.objects.filter(client=self.object).order_by('-created')
         return context
+
+
+class VehicleCommentUpdateView(ManagerMixin, View):
+    def post(self, request, client_pk, vehicle_pk):
+        if "comment" not in request.POST:
+            return JsonResponse({"error": "Комментарий не передан"}, status=400)
+
+        vehicle = get_object_or_404(
+            Vehicle,
+            pk=vehicle_pk,
+            client_id=client_pk,
+        )
+        vehicle.comment = request.POST["comment"]
+        vehicle.save(update_fields=["comment"])
+
+        return JsonResponse({"comment": vehicle.comment})

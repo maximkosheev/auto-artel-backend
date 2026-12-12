@@ -40,6 +40,19 @@
     font-size: .875rem;
 }
 
+.vehicle-comment-editor {
+    min-width: 12rem;
+}
+
+.vehicle-comment-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.vehicle-comment-input {
+    min-width: 14rem;
+}
+
 .clients-filters {
     padding: 1rem;
     border: 1px solid #dee2e6;
