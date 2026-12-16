@@ -13,6 +13,7 @@ The visual system is a mix of Bootstrap utility/component classes and page-speci
 - Shared shell: Bootstrap navbar in dark background, fluid page container, standard Bootstrap controls and spacing utilities.
 - Staff order list: light surfaces, muted gray borders, status colors, compact table-like layout, and custom filter/context menu styles.
 - Chat: fixed-height two-column layout with a 300px client sidebar, scrollable conversation, message bubbles, and custom mobile breakpoint behavior in `chat/templates/chat/base.html`.
+- Chat message photos: two-column thumbnail grid with thin borders; odd final photos span both columns. Selecting a thumbnail opens a dark overlay with a viewport-constrained image.
 - Client approval/result pages: standalone centered white cards on a pale gray background, rounded corners and subtle shadows.
 
 ## Verified tokens and values

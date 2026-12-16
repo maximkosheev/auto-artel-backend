@@ -34,6 +34,37 @@ function createMessageElement(message) {
         contentDiv.appendChild(quoteDiv);
     }
 
+    const mediaReferences = Array.isArray(message.media) ? message.media : [];
+    if (mediaReferences.length > 0) {
+        const mediaDiv = document.createElement('div');
+        mediaDiv.className = 'message-media';
+        mediaDiv.style.gridTemplateColumns = mediaReferences.length === 1 ? '100px' : 'repeat(2, 100px)';
+
+        mediaReferences.forEach((reference, index) => {
+            const imageUrl = getMediaUrl(reference);
+            if (!imageUrl) return;
+
+            const photoButton = document.createElement('button');
+            photoButton.type = 'button';
+            photoButton.className = 'message-photo';
+            if (mediaReferences.length > 1 && mediaReferences.length % 2 === 1 && index === mediaReferences.length - 1) {
+                photoButton.classList.add('message-photo-wide');
+            }
+            photoButton.setAttribute('aria-label', `Открыть фотографию ${index + 1}`);
+
+            const image = document.createElement('img');
+            image.src = imageUrl;
+            image.alt = `Фотография ${index + 1}`;
+            photoButton.appendChild(image);
+            photoButton.addEventListener('click', () => openPhotoViewer(imageUrl, image.alt));
+            mediaDiv.appendChild(photoButton);
+        });
+
+        if (mediaDiv.childElementCount > 0) {
+            contentDiv.appendChild(mediaDiv);
+        }
+    }
+
     const textDiv = document.createElement('div');
     textDiv.className = 'message-text';
     textDiv.innerHTML = urlToHRef(message.text);
@@ -60,6 +91,52 @@ function createMessageElement(message) {
     });
 
     return messageDiv;
+}
+
+function getMediaUrl(reference) {
+    if (typeof reference !== 'string' || !reference || reference.includes('\\')) return null;
+    const pathSegments = reference.split('/');
+    if (pathSegments.some(segment => !segment || segment === '.' || segment === '..')) return null;
+
+    const prefix = mediaUrl.endsWith('/') ? mediaUrl : `${mediaUrl}/`;
+    return prefix + pathSegments.map(segment => encodeURIComponent(segment)).join('/');
+}
+
+function openPhotoViewer(imageUrl, altText) {
+    let viewer = document.getElementById('chatPhotoViewer');
+    if (!viewer) {
+        viewer = document.createElement('div');
+        viewer.id = 'chatPhotoViewer';
+        viewer.className = 'chat-photo-viewer';
+        viewer.setAttribute('role', 'dialog');
+        viewer.setAttribute('aria-modal', 'true');
+        viewer.tabIndex = -1;
+
+        const image = document.createElement('img');
+        image.className = 'chat-photo-viewer-image';
+        viewer.appendChild(image);
+        viewer.addEventListener('click', closePhotoViewer);
+        document.addEventListener('keydown', handlePhotoViewerKeydown);
+        document.body.appendChild(viewer);
+    }
+
+    const viewerImage = viewer.querySelector('img');
+    viewerImage.src = imageUrl;
+    viewerImage.alt = altText;
+    viewer.hidden = false;
+    viewer.focus();
+}
+
+function closePhotoViewer() {
+    const viewer = document.getElementById('chatPhotoViewer');
+    if (viewer) {
+        viewer.hidden = true;
+        viewer.querySelector('img').removeAttribute('src');
+    }
+}
+
+function handlePhotoViewerKeydown(event) {
+    if (event.key === 'Escape') closePhotoViewer();
 }
 
 function sendMessage() {
@@ -112,6 +189,7 @@ function editMessage() {
     if (!contextMenuMessage) return;
     editingMessage = contextMenuMessage;
 
+    document.getElementById('messageInput').value = editingMessage.text;
     document.getElementById('editText').textContent = 'Редактирование: ' + truncateText(editingMessage.text, 50);
     document.getElementById('editIndicator').classList.add('show');
     document.getElementById('messageInput').focus();
