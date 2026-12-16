@@ -3,6 +3,7 @@ from rest_framework.fields import empty
 
 from api.serializers import utils
 from api.serializers.fields import ClientPhoneField
+from api.validators import vin_validator
 from orders.models import Vehicle
 
 
@@ -12,6 +13,9 @@ class VehicleSerializer(serializers.ModelSerializer):
     manufacture = serializers.CharField()
     model = serializers.CharField()
     year = serializers.IntegerField()
+
+    def validate_vin(self, value):
+        vin_validator(value)
 
     class Meta:
         model = Vehicle

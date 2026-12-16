@@ -1,15 +1,18 @@
 import decimal
 import math
+from datetime import date, timedelta
 
-from datetime import date, datetime, timedelta
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
+from utils import vin_utils
+
 
 def vin_validator(value):
-    # raise ValidationError if vin number is not valid
-    pass
+    if not vin_utils.validate(value):
+        raise ValidationError("VIN contains invalid symbols")
 
 
 class Vehicle(models.Model):
