@@ -14,9 +14,10 @@ class VehicleSerializer(serializers.ModelSerializer):
     model = serializers.CharField()
     year = serializers.IntegerField()
 
-    def validate_vin(self, value):
+    def validate_vin(self, value: str) -> str:
         if value:
             vin_validator(value)
+        return value.upper()
 
     class Meta:
         model = Vehicle
