@@ -145,10 +145,22 @@ class ArmTekProvider(AutoPartsProvider):
             raise ProviderApiError('Ошибка запроса данных у поставщика')
 
     def __map_search_pin_item_to_search_result_item(self, search_pin_item):
+        def safe_trim(value: str):
+            if value:
+                return value.strip()
+            else:
+                return None
+
         def safe_float(value):
             try:
-                return float(value)
-            except ValueError:
+                return float(safe_trim(value))
+            except (TypeError, ValueError):
+                return None
+
+        def safe_int(value):
+            try:
+                return int(safe_float(value))
+            except (TypeError, ValueError):
                 return None
 
         result = SearchResultItem()
@@ -157,7 +169,7 @@ class ArmTekProvider(AutoPartsProvider):
         result.manufacture = search_pin_item.BRAND
         result.name = search_pin_item.NAME
         result.purchase_price = safe_float(search_pin_item.PRICE)
-        result.total_count = search_pin_item.RVALUE
+        result.total_count = safe_int(search_pin_item.RVALUE)
         result.multiplicity = search_pin_item.RDPRF
         if search_pin_item.DLVDT:
             result.delivery_time = datetime.strptime(search_pin_item.DLVDT, '%Y%m%d%H%M%S')

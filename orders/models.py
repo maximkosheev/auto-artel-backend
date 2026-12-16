@@ -1,23 +1,32 @@
 import decimal
 import math
+from datetime import date, timedelta
 
-from datetime import date, datetime, timedelta
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
+from utils import vin_utils
+
 
 def vin_validator(value):
-    # raise ValidationError if vin number is not valid
-    pass
+    if not vin_utils.validate(value):
+        raise ValidationError("VIN contains invalid symbols")
 
 
 class Vehicle(models.Model):
-    vin = models.CharField(unique=True, null=True, validators=[vin_validator])
+    vin = models.CharField(unique=True, null=True, validators=[vin_validator], )
     manufacture = models.CharField(help_text='Производитель')
     model = models.CharField(help_text='Модель')
     year = models.IntegerField(help_text='Год выпуска')
+    comment = models.TextField(null=True, help_text='Любая дополнительная информация')
     client = models.ForeignKey('Client', related_name='vehicle_list', on_delete=models.RESTRICT)
+
+    def save(self, *args, **kwargs):
+        if self.vin:
+            self.vin = self.vin.upper()
+        super().save(*args, **kwargs)
 
 
 class Client(models.Model):
@@ -211,6 +220,12 @@ class OrderItem(models.Model):
             return date.today() + timedelta(days=self.delivery_time)
         else:
             return None
+
+    @property
+    def is_ordered(self):
+        return (self.status == OrderItem.Statuses.ORDERED
+                or self.status == OrderItem.Statuses.HALF_ORDERED
+                or self.status == OrderItem.Statuses.ORDER_FAILED)
 
     def client_short_str(self):
         return f"{self.name};{self.manufacture}; Кол-во:{self.count}; Цена:{self.price}"

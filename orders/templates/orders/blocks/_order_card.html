@@ -3,6 +3,11 @@
     <div class="card-header d-flex justify-content-between align-items-center">
         <div class="d-flex align-items-center gap-2">
             <h5 class="mb-0">Позиции заказа</h5>
+            <a href="{% url 'chat:chat_with_client' order.client.id %}"
+               title="Переписка с клиентом"
+               class="d-inline-flex align-items-center">
+                <img src="{% static 'images/chat.svg' %}" alt="" height="24">
+            </a>
             <button type="button" id="removeSelectedBtn" class="btn btn-danger btn-sm d-none">
                 <img src="{% static 'images/trash_bin.svg' %}" width="16" height="16" alt="">
                 Удалить
@@ -20,7 +25,7 @@
         {% endif %}
     </div>
     {% if order_items|length > 0 %}
-    <table class="table order-card-table">
+    <table class="table table-hover table-bordered order-card-table">
         <thead class="thead-dark">
         <tr>
             <th></th>
@@ -44,6 +49,18 @@
         {% for item in order_items %}
         <tr data-item-id="{{ item.id }}" data-status="{{ item.status }}">
             <td>
+                <div class="order-item-tools">
+                    <a href="{% url 'orders:items_search' item.id %}"
+                       title="Найти у поставщика" aria-label="Найти у поставщика">
+                        <img src="{% static 'images/link-external.svg' %}" width="20" height="20" alt="">
+                    </a>
+                    {% if not item.is_ordered %}
+                    <a href="{% url 'orders:replace_order_item' order.id item.id %}"
+                       title="Процентовать" aria-label="Процентовать">
+                        <img src="{% static 'images/update.svg' %}" width="20" height="20" alt="">
+                    </a>
+                    {% endif %}
+                </div>
                 <input type="checkbox" class="form-check-input item-select-checkbox" data-item-id="{{ item.id }}" data-item-status="{{ item.status }}">
             </td>
             <th scope="row">{{ item.article_number }}</th>
