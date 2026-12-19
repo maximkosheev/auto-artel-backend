@@ -118,15 +118,32 @@ function getSelectedCheckboxes() {
   return Array.from(document.querySelectorAll('.item-select-checkbox:checked'));
 }
 
+const selectAllItems = document.getElementById('selectAllItems');
+const selectedItemsSummary = document.getElementById('selectedItemsSummary');
+
 function refreshSelectionButtonsVisibility() {
-  const hasSelection = getSelectedCheckboxes().length > 0;
+  const selected = getSelectedCheckboxes();
+  const allCheckboxes = Array.from(document.querySelectorAll('.item-select-checkbox'));
+  const hasSelection = selected.length > 0;
   removeSelectedBtn.classList.toggle('d-none', !hasSelection);
   agreementSelectedBtn.classList.toggle('d-none', !hasSelection);
+  selectedItemsSummary.textContent = `Выбрано ${selected.length}. Общая стоимость: ${formatPrice(selected.reduce((sum, checkbox) => sum + Number(checkbox.dataset.itemPrice || 0), 0))}`;
+  selectAllItems.checked = allCheckboxes.length > 0 && selected.length === allCheckboxes.length;
+  selectAllItems.indeterminate = hasSelection && selected.length < allCheckboxes.length;
 }
 
 document.querySelectorAll('.item-select-checkbox').forEach((checkbox) => {
   checkbox.addEventListener('change', refreshSelectionButtonsVisibility);
 });
+
+selectAllItems.addEventListener('change', () => {
+  document.querySelectorAll('.item-select-checkbox').forEach((checkbox) => {
+    checkbox.checked = selectAllItems.checked;
+  });
+  refreshSelectionButtonsVisibility();
+});
+
+refreshSelectionButtonsVisibility();
 
 removeSelectedBtn.addEventListener('click', () => {
   const STATUS_ALLOWED_TO_REMOVE = ['DEFAULT', 'REJECTED']
