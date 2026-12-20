@@ -55,3 +55,11 @@ htmlcov/
 # OS
 .DS_Store
 Thumbs.db
+
+AGENTS.md
+ARCHITECTURE.md
+BACKEND.md
+DESIGN.md
+FRONTEND.md
+
+content/media/
