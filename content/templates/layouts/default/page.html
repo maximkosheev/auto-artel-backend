@@ -32,13 +32,29 @@
                         <a class="nav-link" href="{% url 'clients:list' %}">Клиенты</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="{% url 'orders:list' %}">Заказы</a>
+                        <a class="nav-link" href="{% url 'orders:list' %}">Заказы
+                            {% if new_orders_count %}
+                                {% if new_orders_count >= 100 %}
+                                <span class="badge bg-danger">99+</span>
+                                {% else %}
+                                <span class="badge bg-danger">{{ new_orders_count }}</span>
+                                {% endif %}
+                            {% endif %}
+                        </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="{% url 'orders:parts_search' %}">Поиск запчастей</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="{% url 'chat:list' %}">Сообщения</a>
+                        <a class="nav-link" href="{% url 'chat:list' %}">Сообщения
+                            {% if unread_messages_count %}
+                                {% if unread_messages_count >= 100 %}
+                                <span class="badge bg-danger">99+</span>
+                                {% else %}
+                                <span class="badge bg-danger">{{ unread_messages_count }}</span>
+                                {% endif %}
+                            {% endif %}
+                        </a>
                     </li>
                     {% if request.user.is_superuser %}
                         <li class="nav-item">
