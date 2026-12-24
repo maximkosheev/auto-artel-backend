@@ -65,7 +65,7 @@ class CreateChatMessageSerializer(serializers.Serializer):
         saved_names = []
 
         try:
-            if len(message_data['media']) > 0:
+            if message_data['media'] is not None and len(message_data['media']) > 0:
                 encoded_files = message_data.pop('media', [])
 
                 for index, encoded in enumerate(encoded_files):
