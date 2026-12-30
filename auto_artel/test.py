@@ -54,4 +54,6 @@ CHANNEL_LAYERS = {
     }
 }
 
+MEDIA_ROOT = "/app/media"
+
 stub()

@@ -8,7 +8,12 @@
 
 {% block chat_with_client %}
 <div id="chatContent">
-    <div class="chat-header" id="chatHeader">{{ selected_client.name }}</div>
+    <div class="chat-header" id="chatHeader">
+        <span>{{ selected_client.name }}</span>
+        <button type="button" class="client-info-toggle" data-bs-toggle="modal"
+                data-bs-target="#clientInfoModal" aria-label="Информация о клиенте"
+                title="Информация о клиенте">i</button>
+    </div>
 
     <div class="chat-messages" id="messagesContainer">
         <!-- Здесь будут отображаться сообщение. Элементы для каждого сообщения создаются через createMessageElement() -->
@@ -39,6 +44,8 @@
     </div>
 </div>
 
+{% include 'chat/_client_info_modal.html' %}
+
 <!-- Context Menu -->
 <div id="contextMenu" class="context-menu">
     <div class="context-menu-item" id="replyMenuItem" onclick="replayMessage()">Reply</div>
@@ -66,11 +73,13 @@
 {% endblock chat_with_client %}
 
 {% block chat_extra_js %}
+{{ messages_data|json_script:"chat-messages-data" }}
 <script>
     let selected_client_id = {{ selected_client.id }};
     let contextMenuMessage = null;
     let editingMessage = null;
     let replyToMessage = null;
+    const mediaUrl = '{{ media_url|escapejs }}';
 
     const messagesContainer = document.getElementById('messagesContainer');
 
@@ -81,6 +90,32 @@
                 e.preventDefault();
                 sendMessage();
             }
+        });
+
+        document.querySelectorAll('.copy-vin-button').forEach(function(button) {
+            button.addEventListener('click', async function() {
+                const vin = button.dataset.vin;
+                const feedback = button.nextElementSibling;
+                const buttonRect = button.getBoundingClientRect();
+                feedback.style.left = buttonRect.left + 'px';
+                feedback.style.top = Math.max(8, buttonRect.top - 36) + 'px';
+                try {
+                    await navigator.clipboard.writeText(vin);
+                    feedback.textContent = 'Скопировано';
+                    feedback.hidden = false;
+                    window.clearTimeout(feedback.hideTimeout);
+                    feedback.hideTimeout = window.setTimeout(function() {
+                        feedback.hidden = true;
+                    }, 5000);
+                } catch (error) {
+                    feedback.textContent = 'Не удалось скопировать';
+                    feedback.hidden = false;
+                    window.clearTimeout(feedback.hideTimeout);
+                    feedback.hideTimeout = window.setTimeout(function() {
+                        feedback.hidden = true;
+                    }, 5000);
+                }
+            });
         });
     });
 
@@ -95,26 +130,8 @@
         contextMenuMessage = null;
     });
 
-    {% for message in messages %}
-    messagesContainer.appendChild(createMessageElement(
-        {
-            id: {{ message.id }},
-            is_manager: {% if message.manager is not None %} true {% else %} false {% endif %},
-            {% if message.reply_to is not None %}
-            reply_to: {
-                id: {{ message.reply_to.id }},
-                text: '{{ message.reply_to.text|truncatechars:30|escapejs }}'
-            },
-            {% else %}
-            reply_to: null,
-            {% endif %}
-            text: '{{ message.text|escapejs }}',
-            created: '{{ message.created|date:"d.m.Y" }} {{ message.created|time:"H:i" }}',
-            edited: '{{ message.edited|date:"d.m.Y" }} {{ message.edited|time:"H:i" }}'.trim(),
-            deleted: '{{ message.deleted|date:"d.m.Y" }} {{ message.deleted|time:"H:i" }}'.trim()
-        }
-    ));
-    {% endfor %}
+    JSON.parse(document.getElementById('chat-messages-data').textContent)
+        .forEach(message => messagesContainer.appendChild(createMessageElement(message)));
 
     scrollToBottom();
 
