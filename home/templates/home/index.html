@@ -1,7 +1,73 @@
 {% extends 'layouts/default/page.html' %}
 
-{% load django_bootstrap5 %}
+{% load static %}
 
 {% block content %}
     Главная страница - The best service
+
+    <section class="d-flex flex-column align-items-center justify-content-center"
+             style="min-height: 75vh;">
+        <h2>Telegram-бот</h2>
+        <img src="{% static 'images/bot_qr.jpg' %}"
+             alt="QR-код Telegram-бота" width="240" height="240"
+             class="d-block mb-3">
+        <div class="d-flex align-items-center gap-3">
+            <a href="https://t.me/thebestservice_parts_bot">
+                @thebestservice_parts_bot
+            </a>
+            <button type="button" class="btn btn-outline-secondary"
+                    data-bs-toggle="modal" data-bs-target="#shareBotModal"
+                    aria-label="Share" title="Share">
+                <i class="bi bi-share" aria-hidden="true"></i>
+            </button>
+        </div>
+    </section>
+
+    <div class="modal fade" id="shareBotModal" tabindex="-1"
+         aria-labelledby="shareBotTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="shareBotTitle">Поделиться</h5>
+                    <button type="button" class="btn-close"
+                            data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="input-group mb-3">
+                        <input id="botShareLink" class="form-control" readonly
+                               aria-label="Ссылка на бота"
+                               value="https://t.me/thebestservice_parts_bot">
+                        <button type="button" class="btn btn-outline-secondary"
+                                id="copyBotLink" aria-label="Скопировать ссылку">
+                            <i class="bi bi-clipboard" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div id="copyBotStatus" role="status" class="small mb-2"></div>
+                    <div>
+                        <a href="tg://resolve?domain=thebestservice_parts_bot"
+                           class="btn btn-outline-primary" aria-label="Открыть в Telegram">
+                            <i class="bi bi-telegram" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 {% endblock content %}
+
+{% block extra_js %}
+    <script>
+        document.getElementById('copyBotLink').addEventListener('click', async () => {
+            const link = document.getElementById('botShareLink');
+            const status = document.getElementById('copyBotStatus');
+            try {
+                await navigator.clipboard.writeText(link.value);
+                status.textContent = 'Ссылка скопирована';
+            } catch {
+                link.focus();
+                link.select();
+                status.textContent = 'Скопируйте ссылку вручную';
+            }
+        });
+    </script>
+{% endblock extra_js %}
